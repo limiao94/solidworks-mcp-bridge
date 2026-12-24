@@ -1,0 +1,53 @@
+' Dump CommandManager tab state of the ACTIVE document.
+'   - active tab name / index  (IModelDocExtension.ActiveCommandTab / ActiveCommandTabIndex)
+'   - every native tab + its visibility (GetCommandTabs / CommandTabVisible)
+' Read-only. Log: %TEMP%\cmtab_state.txt
+'
+' Notes learned the hard way:
+'   * GetCommandTabs() lists only NATIVE tabs.
+'   * The active tab index here is the MCD index (visible-only), while
+'     HKCU\...\CommandManager\<Ctx>\Active Tab Index counts every stored tab, so the two differ.
+'   * SW flushes CommandManager customization to the registry only on exit.
+
+Option Explicit
+
+Sub Main()
+    Dim fso As Object
+    Dim f As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile("C:\Users\33790\AppData\Local\Temp\cmtab_state.txt", True)
+    f.WriteLine "=== " & Now() & " ==="
+    On Error GoTo ErrHandler
+
+    Dim swApp As Object
+    Set swApp = Application.SldWorks
+    Dim swModel As Object
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: no active document"
+        f.Close
+        Exit Sub
+    End If
+
+    Dim swExt As Object
+    Set swExt = swModel.Extension
+    f.WriteLine "docType=" & swModel.GetType()
+    f.WriteLine "ActiveTabIdx=" & swExt.ActiveCommandTabIndex
+    f.WriteLine "ActiveTabName=[" & swExt.ActiveCommandTab & "]"
+
+    Dim tabs As Variant
+    tabs = swExt.GetCommandTabs()
+    f.WriteLine "nativeTabCount=" & (UBound(tabs) - LBound(tabs) + 1)
+    Dim i As Long
+    For i = LBound(tabs) To UBound(tabs)
+        f.WriteLine "  [" & i & "] " & tabs(i) & "  visible=" & swExt.CommandTabVisible(i)
+    Next i
+
+    f.WriteLine "done"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "FATAL " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub

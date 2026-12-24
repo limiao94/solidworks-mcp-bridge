@@ -1,0 +1,82 @@
+' Report every add-in CommandManager tab (ICommandManager::CommandTabs) for all doc types:
+'   name / Active / Visible, flagging the one named in %TEMP%\cmtab_target.txt.
+' Log: %TEMP%\cmtab_addin.txt
+'
+' Why this and not GetCommandTabs: native tabs come from ModelDocExtension.GetCommandTabs,
+' add-in tabs from ICommandManager.CommandTabs - the two API sets point at each other.
+'
+' Caveat (learned the hard way): CommandTabs returns only tabs that are currently VISIBLE.
+' A hidden add-in tab is simply absent here, so "not listed" does NOT mean "not registered".
+' Cross-check with the registry instead:
+'   HKCU\Software\SolidWorks\SOLIDWORKS <ver>\User Interface\CommandManager\<Ctx>\TabN
+'   value "Tab Props" = "name,visible,active,-1"   (add-in tabs always carry internal ID -1)
+' Also note GetCommandGroup(id)/GetGroups() often return nothing for another add-in's group,
+' so they are NOT a reliable registration probe from an external macro.
+
+Option Explicit
+
+Sub Main()
+    Dim fso As Object
+    Dim f As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile("C:\Users\33790\AppData\Local\Temp\cmtab_addin.txt", True)
+    f.WriteLine "=== " & Now() & " ==="
+    On Error GoTo ErrHandler
+
+    Dim want As String
+    want = ""
+    Dim tf As Object
+    If fso.FileExists("C:\Users\33790\AppData\Local\Temp\cmtab_target.txt") Then
+        Set tf = fso.OpenTextFile("C:\Users\33790\AppData\Local\Temp\cmtab_target.txt", 1)
+        want = Trim(tf.ReadLine)
+        tf.Close
+    End If
+    f.WriteLine "watching=[" & want & "]"
+
+    Dim swApp As Object
+    Set swApp = Application.SldWorks
+
+    Dim c As Long
+    Dim cm As Object
+    For c = 1 To 40
+        On Error Resume Next
+        Err.Clear
+        Set cm = swApp.GetCommandManager(c)
+        On Error GoTo ErrHandler
+        If Not (cm Is Nothing) Then
+            f.WriteLine "cookie=" & c
+            Dim dt As Variant
+            dt = Array(1, 2, 3)
+            Dim k As Long
+            For k = LBound(dt) To UBound(dt)
+                Dim tabs As Variant
+                On Error Resume Next
+                Err.Clear
+                tabs = cm.CommandTabs(dt(k))
+                If Err.Number = 0 And Not IsEmpty(tabs) And Not IsNull(tabs) Then
+                    Dim j As Long
+                    For j = LBound(tabs) To UBound(tabs)
+                        If Not (tabs(j) Is Nothing) Then
+                            Dim mark As String
+                            mark = ""
+                            If Len(want) > 0 Then
+                                If StrComp(CStr(tabs(j).Name), want, vbTextCompare) = 0 Then mark = "   <== WATCHED"
+                            End If
+                            f.WriteLine "  dt=" & dt(k) & " [" & j & "] '" & tabs(j).Name & "' Active=" & tabs(j).Active & " Visible=" & tabs(j).Visible & mark
+                        End If
+                    Next j
+                End If
+                On Error GoTo ErrHandler
+            Next k
+            Exit For
+        End If
+    Next c
+
+    f.WriteLine "done"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "FATAL " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub

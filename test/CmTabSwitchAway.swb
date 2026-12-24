@@ -1,0 +1,73 @@
+' Switch the active CommandManager tab AWAY from TabName (read from %TEMP%\cmtab_target.txt),
+' so a following action can be tested for "did it steal the active tab back?".
+' Picks the first native tab whose name differs from TabName.
+' Log: %TEMP%\cmtab_switchaway.txt
+'
+' Typical A/B:
+'   1. CmTabSwitchAway.swb      -> active tab is now some native tab
+'   2. trigger the add-in action under test (start SW / open doc / click a button)
+'   3. CmTabDump.swb            -> if active tab is TabName again, the add-in stole it
+
+Option Explicit
+
+Sub Main()
+    Dim fso As Object
+    Dim f As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile("C:\Users\33790\AppData\Local\Temp\cmtab_switchaway.txt", True)
+    f.WriteLine "=== " & Now() & " ==="
+    On Error GoTo ErrHandler
+
+    Dim avoid As String
+    avoid = ""
+    Dim tf As Object
+    If fso.FileExists("C:\Users\33790\AppData\Local\Temp\cmtab_target.txt") Then
+        Set tf = fso.OpenTextFile("C:\Users\33790\AppData\Local\Temp\cmtab_target.txt", 1)
+        avoid = Trim(tf.ReadLine)
+        tf.Close
+    End If
+    f.WriteLine "avoid=[" & avoid & "]"
+
+    Dim swApp As Object
+    Set swApp = Application.SldWorks
+    Dim swModel As Object
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: no active document"
+        f.Close
+        Exit Sub
+    End If
+
+    Dim swExt As Object
+    Set swExt = swModel.Extension
+    f.WriteLine "before=[" & swExt.ActiveCommandTab & "] idx=" & swExt.ActiveCommandTabIndex
+
+    Dim tabs As Variant
+    tabs = swExt.GetCommandTabs()
+    Dim i As Long
+    Dim picked As String
+    picked = ""
+    For i = LBound(tabs) To UBound(tabs)
+        If StrComp(CStr(tabs(i)), avoid, vbTextCompare) <> 0 Then
+            picked = CStr(tabs(i))
+            Exit For
+        End If
+    Next i
+
+    If Len(picked) = 0 Then
+        f.WriteLine "ERROR: no alternative tab found (is only one tab visible?)"
+        f.Close
+        Exit Sub
+    End If
+
+    swExt.ActiveCommandTab = picked
+    f.WriteLine "picked=[" & picked & "]"
+    f.WriteLine "after =[" & swExt.ActiveCommandTab & "] idx=" & swExt.ActiveCommandTabIndex
+    f.WriteLine "done"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "FATAL " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub

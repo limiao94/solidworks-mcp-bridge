@@ -1,0 +1,61 @@
+' Read-back the CORRECT property: 表面处理、热处理
+' Also list ALL custom properties to verify what's actually stored
+
+Option Explicit
+
+Sub Main()
+    Dim swApp As Object
+    Dim swModel As Object
+    Dim logPath As String
+    Dim fso As Object
+    Dim f As Object
+
+    logPath = "C:\Users\33790\AppData\Local\Temp\read_treatment_log.txt"
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile(logPath, True)
+    f.WriteLine "Macro started: " & Now()
+
+    On Error GoTo ErrHandler
+
+    Set swApp = Application.SldWorks
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: no active document"
+        f.Close
+        Exit Sub
+    End If
+
+    f.WriteLine "Title: " & swModel.GetTitle
+
+    ' 读"表面处理、热处理"
+    f.WriteLine "Treatment prop: [" & swModel.CustomInfo("表面处理、热处理") & "]"
+    ' 读"材料"（材质库链接）
+    f.WriteLine "Material prop: [" & swModel.CustomInfo("材料") & "]"
+
+    ' 列出所有自定义属性（含配置级）
+    Dim swCustProp As Object
+    Set swCustProp = swModel.Extension.CustomPropertyManager("")
+    Dim vNames As Variant
+    Dim i As Long
+    vNames = swCustProp.GetNames
+    If IsArray(vNames) Then
+        f.WriteLine "All custom properties (" & UBound(vNames) + 1 & "):"
+        For i = 0 To UBound(vNames)
+            Dim sVal As String
+            Dim bRes As Boolean
+            sVal = swCustProp.Get2(vNames(i), True, bRes)
+            f.WriteLine "  " & vNames(i) & " = [" & sVal & "]"
+        Next i
+    Else
+        f.WriteLine "No custom properties found (Empty)"
+    End If
+
+    f.WriteLine "Macro finished normally"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "ERROR: " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub

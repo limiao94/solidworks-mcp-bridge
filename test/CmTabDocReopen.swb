@@ -1,0 +1,99 @@
+' Does the active CommandManager tab survive a document close+reopen?
+'   1. set active tab to the tab named in %TEMP%\cmtab_target.txt
+'   2. close the active document
+'   3. reopen the file named in %TEMP%\cmtab_doc.txt
+'   4. report the active tab afterwards
+' Log: %TEMP%\cmtab_docreopen.txt
+'
+' Two config files (both plain one-line text) so this macro stays ASCII/GBK-safe even with
+' Chinese paths - inline Chinese literals inside .swb are read as ANSI, and a UTF-8 saved
+' file then arrives as mojibake and OpenDoc6 fails with errors=1.
+'
+' Use it to prove/disprove "the plugin re-grabs the tab when I open a document": compare the
+' active tab before/after with the add-in loaded vs. not loaded.
+
+Option Explicit
+
+Sub Main()
+    Dim fso As Object
+    Dim f As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile("C:\Users\33790\AppData\Local\Temp\cmtab_docreopen.txt", True)
+    f.WriteLine "=== " & Now() & " ==="
+    On Error GoTo ErrHandler
+
+    Dim tmp As String
+    tmp = "C:\Users\33790\AppData\Local\Temp\"
+
+    Dim want As String
+    want = ReadFirstLine(fso, tmp & "cmtab_target.txt")
+    Dim docPath As String
+    docPath = ReadFirstLine(fso, tmp & "cmtab_doc.txt")
+    f.WriteLine "target=[" & want & "]"
+    f.WriteLine "doc=[" & docPath & "]"
+    If Len(docPath) = 0 Then
+        f.WriteLine "ERROR: put the document full path into %TEMP%\cmtab_doc.txt"
+        f.Close
+        Exit Sub
+    End If
+
+    Dim swApp As Object
+    Set swApp = Application.SldWorks
+    Dim errs As Long
+    Dim warns As Long
+    Dim swModel As Object
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "no active doc; opening target directly"
+        Set swModel = swApp.OpenDoc6(docPath, 3, 0, "", errs, warns)
+        f.WriteLine "OpenDoc6 errs=" & errs & " warns=" & warns
+    End If
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: cannot get an active document"
+        f.Close
+        Exit Sub
+    End If
+
+    Dim swExt As Object
+    Set swExt = swModel.Extension
+    If Len(want) > 0 Then
+        swExt.ActiveCommandTab = want
+        f.WriteLine "step1 set [" & want & "] -> now=[" & swExt.ActiveCommandTab & "] idx=" & swExt.ActiveCommandTabIndex
+    Else
+        f.WriteLine "step1 (no target given) active=[" & swExt.ActiveCommandTab & "]"
+    End If
+
+    Dim title As String
+    title = swModel.GetTitle()
+    swApp.CloseDoc title
+    f.WriteLine "step2 closed [" & title & "]"
+
+    Set swModel = swApp.OpenDoc6(docPath, 3, 0, "", errs, warns)
+    f.WriteLine "step3 reopen errs=" & errs & " isNothing=" & (swModel Is Nothing)
+
+    If Not (swModel Is Nothing) Then
+        Set swExt = swModel.Extension
+        f.WriteLine "step4 active=[" & swExt.ActiveCommandTab & "] idx=" & swExt.ActiveCommandTabIndex
+    End If
+
+    f.WriteLine "done"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "FATAL " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub
+
+Private Function ReadFirstLine(fso As Object, path As String) As String
+    ReadFirstLine = ""
+    On Error Resume Next
+    If fso.FileExists(path) Then
+        Dim tf As Object
+        Set tf = fso.OpenTextFile(path, 1)
+        If Not (tf Is Nothing) Then
+            ReadFirstLine = Trim(tf.ReadLine)
+            tf.Close
+        End If
+    End If
+End Function

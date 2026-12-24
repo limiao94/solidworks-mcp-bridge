@@ -1,0 +1,48 @@
+' Zoom to fit the model in view, then nothing else
+' Used before offscreen screenshot so model fills the viewport
+
+Option Explicit
+
+Sub Main()
+    Dim swApp As Object
+    Dim swModel As Object
+    Dim logPath As String
+    Dim fso As Object
+    Dim f As Object
+
+    logPath = "C:\Users\33790\AppData\Local\Temp\zoomfit_log.txt"
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile(logPath, True)
+    f.WriteLine "Macro started: " & Now()
+
+    On Error GoTo ErrHandler
+
+    Set swApp = Application.SldWorks
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: no active document"
+        f.Close
+        Exit Sub
+    End If
+
+    ' Zoom to fit the model in current view
+    swModel.ViewZoomtofit2
+    f.WriteLine "ViewZoomtofit2 done"
+
+    ' Also set isometric-ish view for a clear 3D look
+    ' 33 = swIsometric (front-top-right)
+    swModel.ShowNamedView2 "*Isometric", 33
+    f.WriteLine "ShowNamedView2 Isometric done"
+
+    swModel.ViewZoomtofit2
+    f.WriteLine "Zoom again after isometric"
+
+    f.WriteLine "Macro finished normally"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "ERROR: " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub

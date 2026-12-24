@@ -1,0 +1,49 @@
+' Prepare macro: write "surface treatment" custom property to active part and log
+' Property name matches the .prtprp template exactly: 表面处理、热处理
+
+Option Explicit
+
+Sub Main()
+    Dim swApp As Object
+    Dim swModel As Object
+    Dim logPath As String
+    Dim fso As Object
+    Dim f As Object
+    Dim bRet As Boolean
+
+    logPath = "C:\Users\33790\AppData\Local\Temp\set_treatment_log.txt"
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile(logPath, True)
+    f.WriteLine "Macro started: " & Now()
+
+    On Error GoTo ErrHandler
+
+    Set swApp = Application.SldWorks
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: no active document"
+        f.Close
+        Exit Sub
+    End If
+
+    ' 写入自定义属性 "表面处理、热处理" = "镀铬"（模板下拉第一项）
+    ' 30 = swCustomInfoText, 2 = swCustomPropertyReplaceValue
+    Dim swCustProp As Object
+    Set swCustProp = swModel.Extension.CustomPropertyManager("")
+    bRet = swCustProp.Add3("表面处理、热处理", 30, "镀铬", 2)
+    f.WriteLine "Add3 表面处理、热处理=镀铬: " & bRet
+
+    ' 读回验证
+    Dim sVal As String
+    sVal = swModel.CustomInfo("表面处理、热处理")
+    f.WriteLine "CustomInfo = [" & sVal & "]"
+
+    f.WriteLine "Macro finished normally"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "ERROR: " & Err.Number & " - " & Err.Description
+    f.Close
+End Sub

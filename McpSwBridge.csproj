@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- SolidWorks Interop 程序集目录：默认仓库下 lib\，可用 -p:SolidWorksInteropDir=... 覆盖 -->
+    <SolidWorksInteropDir Condition="'$(SolidWorksInteropDir)' == ''">$(MSBuildThisFileDirectory)lib</SolidWorksInteropDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
+    <PackageReference Include="ModelContextProtocol" Version="2.1.0" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- SW Interop 早期绑定（后期绑定在 SW 2024 跨进程时 GetTypeInfo 失败 0x8002802B，见 README 踩坑） -->
+    <!-- EmbedInteropTypes 必须为 False：内嵌 COM 类型信息会导致 SW API 调用出现类型转换错误 -->
+    <!-- Interop DLL 不随仓库分发（见 README「环境要求与依赖」）：放到 lib\ 或用 SolidWorksInteropDir 指定 -->
+    <Reference Include="SolidWorks.Interop.sldworks">
+      <HintPath>$([System.IO.Path]::Combine('$(SolidWorksInteropDir)', 'SolidWorks.Interop.sldworks.dll'))</HintPath>
+      <EmbedInteropTypes>False</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="SolidWorks.Interop.swconst">
+      <HintPath>$([System.IO.Path]::Combine('$(SolidWorksInteropDir)', 'SolidWorks.Interop.swconst.dll'))</HintPath>
+      <EmbedInteropTypes>False</EmbedInteropTypes>
+    </Reference>
+  </ItemGroup>
+
+</Project>

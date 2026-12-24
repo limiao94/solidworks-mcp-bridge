@@ -1,0 +1,43 @@
+' Test macro: verify that .swb text macros can be run directly by RunMacro2
+' Behavior: connect SW, write log file, deliberately cause a division-by-zero error
+' (all comments are pure ASCII to avoid encoding issues with GBK/ANSI reading)
+
+Option Explicit
+
+Sub Main()
+    Dim swApp As Object
+    Dim logPath As String
+    Dim fso As Object
+    Dim f As Object
+
+    logPath = "C:\Users\33790\AppData\Local\Temp\sw_macro_test_log.txt"
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile(logPath, True)
+    f.WriteLine "Macro started: " & Now()
+
+    On Error GoTo ErrHandler
+
+    ' Connect to SW (in-process, get host directly)
+    Set swApp = Application.SldWorks
+    f.WriteLine "SW revision: " & swApp.RevisionNumber()
+
+    ' Simulate business logic: divide by zero to verify error path
+    Dim x As Double
+    Dim y As Double
+    x = 10
+    y = 0
+    f.WriteLine "Before calc: x=" & x
+    Dim result As Double
+    result = x / y
+    f.WriteLine "Result: " & result
+
+    f.WriteLine "Macro finished normally"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "Error caught: " & Err.Number & " - " & Err.Description
+    f.WriteLine "Error line: " & Erl
+    f.Close
+End Sub

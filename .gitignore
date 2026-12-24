@@ -1,0 +1,17 @@
+# 编译输出
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# 本地 SolidWorks Interop 程序集（从本机 SW 安装目录复制，勿提交）
+lib/
+
+# 本地反编译的 SOLIDWORKS API 文档（可选，不随仓库分发）
+_api-docs/
+
+# 调试/临时产物
+*.tmp
+*.log
+Snipaste_*.png

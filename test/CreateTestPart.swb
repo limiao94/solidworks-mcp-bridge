@@ -1,0 +1,81 @@
+' Test macro v4: CreateCornerRectangle returns an ARRAY of sketch segments,
+' so do NOT use Set on it (424 Object required). Just call it without capture.
+
+Option Explicit
+
+Sub Main()
+    Dim swApp As Object
+    Dim logPath As String
+    Dim fso As Object
+    Dim f As Object
+
+    logPath = "C:\Users\33790\AppData\Local\Temp\sw_create_part_log.txt"
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile(logPath, True)
+    f.WriteLine "Macro started: " & Now()
+
+    On Error GoTo ErrHandler
+
+    Set swApp = Application.SldWorks
+    f.WriteLine "SW revision: " & swApp.RevisionNumber()
+
+    Dim templatePath As String
+    templatePath = "C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2024\templates\gb_part.prtdot"
+    Dim swModel As Object
+    Set swModel = swApp.NewDocument(templatePath, 0, 0, 0)
+    f.WriteLine "NewDocument done: " & (Not swModel Is Nothing)
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: template not found or failed"
+        f.Close
+        Exit Sub
+    End If
+
+    Set swModel = swApp.ActiveDoc
+    f.WriteLine "ActiveDoc acquired: " & (Not swModel Is Nothing)
+
+    Dim boolstatus As Boolean
+    boolstatus = swModel.Extension.SelectByID2("前视基准面", "PLANE", 0, 0, 0, False, 0, Nothing, 0)
+    f.WriteLine "Select front plane: " & boolstatus
+
+    Dim swSketchMgr As Object
+    Set swSketchMgr = swModel.SketchManager
+
+    ' Enter sketch mode
+    boolstatus = swSketchMgr.InsertSketch(True)
+    f.WriteLine "InsertSketch: " & boolstatus
+
+    Dim activeSk As Object
+    Set activeSk = swSketchMgr.ActiveSketch
+    f.WriteLine "ActiveSketch: " & (Not activeSk Is Nothing)
+
+    ' Draw rectangle 50x30mm -- returns ARRAY of segments, call without capture
+    Dim vSegs As Variant
+    vSegs = swSketchMgr.CreateCornerRectangle(-0.025, 0.015, 0, 0.025, -0.015, 0)
+    f.WriteLine "Rectangle created: " & (IsArray(vSegs) And Not IsEmpty(vSegs))
+
+    ' Exit sketch mode (True = rebuild + exit)
+    boolstatus = swSketchMgr.InsertSketch(True)
+    f.WriteLine "Exit sketch: " & boolstatus
+
+    Dim swFeatMgr As Object
+    Set swFeatMgr = swModel.FeatureManager
+    Dim myFeature As Object
+    Set myFeature = swFeatMgr.FeatureExtrusion2(True, False, False, 0, 0, 0.01, 0, False, False, False, False, 0, 0, False, False, False, False, True, True, True, 0, 0, False)
+    f.WriteLine "Extrude created: " & (Not myFeature Is Nothing)
+
+    Dim savePath As String
+    savePath = "C:\Users\33790\AppData\Local\Temp\TestPart.SLDPRT"
+    Dim errs As Long
+    Dim warns As Long
+    boolstatus = swModel.SaveAs4(savePath, 0, 1, errs, warns)
+    f.WriteLine "Saved: " & boolstatus & " errors=" & errs & " warnings=" & warns
+
+    f.WriteLine "Macro finished normally"
+    f.Close
+    Exit Sub
+
+ErrHandler:
+    f.WriteLine "Error caught: " & Err.Number & " - " & Err.Description & " at line " & Erl
+    f.Close
+End Sub

@@ -1,0 +1,59 @@
+' ============================================================
+' 通用宏模板 (MacroTemplate.swb) - mcp-sw-bridge
+'
+' 用途: AI agent 调试宏时的标准脚手架。复制本文件，改写
+'       Main() 内的业务逻辑，保持日志/错误处理框架不动。
+'
+' 约定:
+'   1. 日志路径固定写在 logPath 变量，宏内所有关键步骤写日志
+'   2. 所有可能出错的操作放在 On Error GoTo ErrHandler 之后
+'   3. 严禁使用 MsgBox（会阻塞自动化，run_macro 会卡住）
+'   4. 宏运行后，由 run_macro 的 logFilePath 参数读回日志
+'
+' 编码: 本文件为 ASCII 注释（避免 .swb 的 ANSI/GBK 编码问题）。
+'       若需要中文注释，保存为 GBK(ANSI) 编码。
+' ============================================================
+
+Option Explicit
+
+Sub Main()
+    ' --- 用户配置区 ---
+    Dim logPath As String
+    logPath = "C:\Users\33790\AppData\Local\Temp\sw_macro_log.txt"
+
+    ' --- 日志初始化（不参与业务错误处理，先建好） ---
+    Dim fso As Object
+    Dim f As Object
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.CreateTextFile(logPath, True)
+    f.WriteLine "Macro started: " & Now()
+
+    ' --- 业务逻辑开始（改这里） ---
+    On Error GoTo ErrHandler
+
+    ' 连接 SW（进程内直接取宿主，无需 GetObject）
+    Dim swApp As Object
+    Set swApp = Application.SldWorks
+    f.WriteLine "SW revision: " & swApp.RevisionNumber()
+
+    Dim swModel As Object
+    Set swModel = swApp.ActiveDoc
+    If swModel Is Nothing Then
+        f.WriteLine "ERROR: no document open"
+        f.Close
+        Exit Sub
+    End If
+
+    ' TODO: 在这里写你的业务逻辑，关键步骤加 f.WriteLine 日志
+    ' 示例: 遍历特征、改颜色、建草图、拉伸……
+
+    f.WriteLine "Macro finished normally"
+    f.Close
+    Exit Sub
+
+    ' --- 统一错误处理 ---
+ErrHandler:
+    f.WriteLine "ERROR: " & Err.Number & " - " & Err.Description
+    f.WriteLine "Error at line: " & Erl
+    f.Close
+End Sub
