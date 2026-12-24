@@ -2,7 +2,7 @@
 
 SolidWorks MCP 桥 — 让 AI agent（Claude Code）通过 MCP 协议控制 SolidWorks。
 
-**当前状态：Phase 1（运行宏 + 模型反馈的最小调试闭环）** — 已验证 .swb 文本宏直接运行、模型查询、重建诊断、截图视觉反馈。
+**当前状态：Phase 2 已完成，Phase 3 部分推进** — 运行宏/模型查询/重建诊断/截图/本地 API 文档查询/VBA watchdog 均已可用；完整调试闭环已多次实跑（面向外部的演示待整理）。
 
 ## 技术栈
 
@@ -144,10 +144,10 @@ dotnet "bin\Debug\net9.0\McpSwBridge.dll"
 ## Phase 1 完成情况
 
 - [x] `run_macro` 工具（RunMacro2 + 文本宏工作流）— **.swb 文本宏直接运行已实测通过**（关键实验）
-- [x] 模型查询工具（特征树、重建、错误诊断）— query_model / rebuild_and_check 已在真实零件上验证
+- [x] 模型查询工具 — `query_model` 已在真实零件上验证；`rebuild_and_check` 的 `GetWhatsWrongCount` 判定修正后待在 SW 环境复测
 - [x] 截图工具（视觉反馈）— MCP image content 协议验证通过（PNG base64 直接返回给 AI）
-- [ ] 对话框 watchdog（防模态对话框死锁）— Phase 1.5
-- [ ] `_api-docs/` 封装为 Resource（差异化优势）— Phase 2
+- [x] 对话框 watchdog（防模态对话框死锁）— 已在 Phase 2 完成（见下）
+- [ ] `_api-docs/` 封装为 Resource（差异化优势）— 未实现；当前由 `lookup_api` 工具满足，暂缓
 
 ## 验证过的完整调试闭环（实测记录）
 
@@ -184,17 +184,20 @@ dotnet "bin\Debug\net9.0\McpSwBridge.dll"
 
 ## Phase 2 完成情况
 
-- [x] `lookup_api` 工具 — **差异化优势**：agent 写宏/插件时直接查本地 14400 页官方文档（签名/参数/返回值/Remarks），不用凭记忆猜 API。三种模式实测通过：
+- [x] `lookup_api` 工具 — **差异化优势**：agent 写宏/插件时直接查本地 14,400 页官方文档（签名/参数/返回值/Remarks），不用凭记忆猜 API。三种模式实测通过；文档目录支持 `SW_API_DOCS` 环境变量覆盖（也可放在仓库根目录 `_api-docs\sldworksapi` 自动查找）：
   - 精确查方法：`lookup_api(interfaceName="IFeatureManager", memberName="FeatureExtrusion2")` → 完整签名+23参数说明+Remarks
   - 列接口成员：`lookup_api(interfaceName="IFeature")` → 属性+全部方法名
   - 关键词搜索：`lookup_api(keyword="RunMacro")` → 匹配文件列表
-- [x] `list_windows` 工具 — 列出 SW 顶层窗口（含 `[模态]` 标记），agent 判断是否有对话框阻塞。**Phase 2 只做检测不自动关闭**（避免误关用户对话框）
+- [x] 窗口/对话框工具 — `list_windows` 只检测（列出含 `[模态]` 标记的顶层窗口，避免误关用户对话框）；`dismiss_dialogs` 手动扫描关闭 VBA 错误框；`get_vba_errors` 读取 watchdog 捕获的错误日志
+- [x] `screenshot_window` — PrintWindow 窗口截图（含特征树/菜单/对话框 UI；SW 最小化时失效，此时用离屏 `screenshot`）
 - [x] 宏模板库 — `templates/MacroTemplate.swb`：带日志 + On Error 统一错误处理的标准脚手架（agent 复制改写业务逻辑即可，约定：无 MsgBox、关键步骤写日志）
 - [x] **VBA 对话框 watchdog**（2026-08-08 完成并实测）— 后台每秒扫描，自动关闭 VBA 错误框（#32770 + "Microsoft Visual Basic"标题）+ 记录错误到日志。**只关 VBA 运行时错误框，不碰业务 MsgBox**。实测：故意抛 438 错误的宏被 watchdog 自动关框、错误被记录、SW 无残留
+  - 2026-12-24 增强：兼容英文 `End` 按钮、收集全部 Static 文本、改用 `PostMessage` 防止阻塞、防重入保护；该增强版待在 SW 环境复测
 
 ## Phase 3 规划
 
-- [ ] 完整调试闭环的 agent 演示（跑一个宏→查日志→lookup_api 查错→修→重跑）
-- [ ] `_api-docs/` 封装为 MCP Resource（当前用工具实现，满足需求）
+- [x] 完整调试闭环已多次实际跑通（跑宏 → 查日志 → `lookup_api` 查错 → 修 → 重跑）
+- [ ] 面向外部的完整演示（示例流程/录屏）尚未整理
+- [ ] `_api-docs/` 封装为 MCP Resource（当前工具实现已满足需求，暂缓）
 - [x] `lookup_api` 文档目录可通过环境变量 `SW_API_DOCS` 覆盖（默认从程序目录逐级向上查找 `_api-docs\sldworksapi`）
 - [ ] 可配置：宏日志目录
